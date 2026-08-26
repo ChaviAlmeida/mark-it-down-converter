@@ -1,0 +1,7 @@
+{
+  "name": "MarkItDown Studio",
+  "description": "Herramienta gráfica interactiva para convertir cualquier archivo (PDF, Word, Excel, PowerPoint, imágenes, audio y texto) a formato Markdown limpio y estructurado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

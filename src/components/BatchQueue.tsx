@@ -10,6 +10,7 @@ import {
   Loader2,
   AlertCircle,
   Play,
+  RotateCcw,
   Trash2,
   CheckCircle2,
   Eye,
@@ -206,9 +207,27 @@ export const BatchQueue: React.FC<BatchQueueProps> = ({
                 )}
 
                 {file.status === 'error' && (
-                  <div className="flex items-center space-x-1 text-[11px] text-rose-400 bg-rose-950/60 border border-rose-800/50 px-2 py-0.5 rounded-md font-medium">
-                    <AlertCircle className="w-3 h-3" />
-                    <span>Error</span>
+                  <div className="flex items-center space-x-1.5">
+                    <span
+                      className="inline-flex items-center space-x-1 text-[11px] text-rose-400 bg-rose-950/60 border border-rose-800/50 px-2 py-0.5 rounded-md font-medium"
+                      title={file.error || 'Error al convertir'}
+                    >
+                      <AlertCircle className="w-3 h-3" />
+                      <span>Error</span>
+                    </span>
+
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onConvertFile(file.id);
+                      }}
+                      disabled={isProcessing}
+                      className="flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-950 hover:bg-rose-900 border border-rose-700 text-rose-200 text-[11px] font-medium transition-colors"
+                      title="Reintentar conversión"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Reintentar</span>
+                    </button>
                   </div>
                 )}
 

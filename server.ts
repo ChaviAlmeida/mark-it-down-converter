@@ -22,6 +22,64 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Resilient helper with retry and multi-model fallback chain for high-demand spikes (503/429)
+async function generateContentWithFallback(
+  ai: GoogleGenAI,
+  contents: any,
+  models: string[] = ["gemini-3.7-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"],
+  config?: any
+): Promise<{ text: string; modelUsed: string }> {
+  let lastError: any = null;
+
+  for (const model of models) {
+    const maxRetries = 2;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents,
+          ...(config ? { config } : {}),
+        });
+
+        const text = response.text || "";
+        return { text, modelUsed: model };
+      } catch (err: any) {
+        lastError = err;
+        const errMsg = err?.message || JSON.stringify(err);
+        const isTransient =
+          errMsg.includes("503") ||
+          errMsg.includes("UNAVAILABLE") ||
+          errMsg.includes("high demand") ||
+          errMsg.includes("429") ||
+          errMsg.includes("RESOURCE_EXHAUSTED") ||
+          errMsg.includes("Overloaded");
+
+        console.warn(`[Gemini Engine] Model '${model}' attempt ${attempt} failed: ${errMsg.slice(0, 150)}`);
+
+        if (isTransient && attempt < maxRetries) {
+          // Exponential backoff before retrying same model
+          await delay(attempt * 1200);
+          continue;
+        }
+
+        // If it was transient, break inner loop to try next fallback model
+        if (isTransient) {
+          break;
+        }
+
+        // If it's a non-transient error (e.g. invalid argument), throw immediately
+        throw err;
+      }
+    }
+  }
+
+  throw lastError || new Error("No se pudo completar la solicitud con los modelos disponibles debido a alta demanda temporal.");
+}
+
 function getMimeType(filename: string, mimetype: string): string {
   const ext = path.extname(filename).toLowerCase();
   const mimeMap: Record<string, string> = {
@@ -55,6 +113,34 @@ function getMimeType(filename: string, mimetype: string): string {
     ".webm": "audio/webm",
   };
   return mimeMap[ext] || mimetype || "application/octet-stream";
+}
+
+// Convert plain/structured text locally as a zero-failure fast path or fallback
+function convertTextLocally(textContent: string, ext: string): string {
+  if (ext === ".csv" || ext === ".tsv") {
+    const separator = ext === ".tsv" ? "\t" : ",";
+    const lines = textContent.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length > 0) {
+      const rows = lines.map((l) =>
+        l.split(separator).map((cell) => cell.trim().replace(/^"|"$/g, "").replace(/\|/g, "\\|"))
+      );
+      const headers = rows[0];
+      const headerLine = `| ${headers.join(" | ")} |`;
+      const separatorLine = `| ${headers.map(() => "---").join(" | ")} |`;
+      const bodyLines = rows.slice(1).map((r) => `| ${r.join(" | ")} |`);
+      return [headerLine, separatorLine, ...bodyLines].join("\n");
+    }
+  } else if (ext === ".json") {
+    try {
+      const parsed = JSON.parse(textContent);
+      return "```json\n" + JSON.stringify(parsed, null, 2) + "\n```";
+    } catch {
+      return "```json\n" + textContent + "\n```";
+    }
+  } else if (ext === ".xml" || ext === ".html" || ext === ".htm") {
+    return "```html\n" + textContent + "\n```";
+  }
+  return textContent;
 }
 
 async function startServer() {
@@ -127,38 +213,14 @@ async function startServer() {
       }
 
       const isPlainText = [".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".xml", ".html", ".htm", ".js", ".ts", ".py", ".css"].includes(ext);
+      const isAudio = [".mp3", ".wav", ".m4a", ".ogg", ".webm"].includes(ext);
 
       const ai = getGeminiClient();
 
       // If text file and no AI or quick mode requested, handle text formatting directly
       if (isPlainText && (!ai || req.body.fastMode === "true")) {
         const textContent = file.buffer.toString("utf-8");
-        let convertedMd = textContent;
-
-        if (ext === ".csv" || ext === ".tsv") {
-          // Simple tabular parser into markdown table
-          const separator = ext === ".tsv" ? "\t" : ",";
-          const lines = textContent.split(/\r?\n/).filter((l) => l.trim().length > 0);
-          if (lines.length > 0) {
-            const rows = lines.map((l) =>
-              l.split(separator).map((cell) => cell.trim().replace(/^"|"$/g, "").replace(/\|/g, "\\|"))
-            );
-            const headers = rows[0];
-            const headerLine = `| ${headers.join(" | ")} |`;
-            const separatorLine = `| ${headers.map(() => "---").join(" | ")} |`;
-            const bodyLines = rows.slice(1).map((r) => `| ${r.join(" | ")} |`);
-            convertedMd = [headerLine, separatorLine, ...bodyLines].join("\n");
-          }
-        } else if (ext === ".json") {
-          try {
-            const parsed = JSON.parse(textContent);
-            convertedMd = "```json\n" + JSON.stringify(parsed, null, 2) + "\n```";
-          } catch {
-            convertedMd = "```json\n" + textContent + "\n```";
-          }
-        } else if (ext === ".xml" || ext === ".html") {
-          convertedMd = "```html\n" + textContent + "\n```";
-        }
+        const convertedMd = convertTextLocally(textContent, ext);
 
         const wordCount = convertedMd.split(/\s+/).filter(Boolean).length;
         const charCount = convertedMd.length;
@@ -179,22 +241,22 @@ async function startServer() {
         });
       }
 
-      // Convert using MarkItDown AI Engine (Gemini 3.7 Flash)
+      // Convert using MarkItDown AI Engine (with automatic fallbacks on 503)
       if (!ai) {
-        // If Gemini is not configured, give text fallback or informative guidance
         if (isPlainText) {
           const textContent = file.buffer.toString("utf-8");
+          const convertedMd = convertTextLocally(textContent, ext);
           return res.json({
             success: true,
             fileName: originalName,
             fileSize: file.size,
             mimeType: detectedMime,
-            markdown: textContent,
+            markdown: convertedMd,
             stats: {
-              wordCount: textContent.split(/\s+/).filter(Boolean).length,
-              charCount: textContent.length,
+              wordCount: convertedMd.split(/\s+/).filter(Boolean).length,
+              charCount: convertedMd.length,
               readingTimeMinutes: 1,
-              tokenEstimate: Math.ceil(textContent.length / 4),
+              tokenEstimate: Math.ceil(convertedMd.length / 4),
             },
             conversionEngine: "Standard Text Extraction",
           });
@@ -242,54 +304,91 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
 
       const base64Data = file.buffer.toString("base64");
 
-      // Pass multimodal part to Gemini 3.7 Flash
-      const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
-        contents: [
-          {
-            inlineData: {
-              mimeType: detectedMime,
-              data: base64Data,
+      // Define model fallback chain (prefer specialized transcription for audio if needed)
+      const modelChain = isAudio
+        ? ["gemini-3.5-transcribe", "gemini-3.7-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"]
+        : ["gemini-3.7-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
+
+      try {
+        const { text: markdownOutputRaw, modelUsed } = await generateContentWithFallback(
+          ai,
+          [
+            {
+              inlineData: {
+                mimeType: detectedMime,
+                data: base64Data,
+              },
             },
-          },
-          {
-            text: prompt,
-          },
-        ],
-      });
+            {
+              text: prompt,
+            },
+          ],
+          modelChain
+        );
 
-      let markdownOutput = response.text || "";
+        let markdownOutput = markdownOutputRaw;
 
-      // Clean leading/trailing markdown fences if the model wrapped the entire response
-      if (markdownOutput.startsWith("```markdown\n") && markdownOutput.endsWith("\n```")) {
-        markdownOutput = markdownOutput.slice(12, -4).trim();
-      } else if (markdownOutput.startsWith("```md\n") && markdownOutput.endsWith("\n```")) {
-        markdownOutput = markdownOutput.slice(6, -4).trim();
-      } else if (markdownOutput.startsWith("```\n") && markdownOutput.endsWith("\n```")) {
-        markdownOutput = markdownOutput.slice(4, -4).trim();
+        // Clean leading/trailing markdown fences if the model wrapped the entire response
+        if (markdownOutput.startsWith("```markdown\n") && markdownOutput.endsWith("\n```")) {
+          markdownOutput = markdownOutput.slice(12, -4).trim();
+        } else if (markdownOutput.startsWith("```md\n") && markdownOutput.endsWith("\n```")) {
+          markdownOutput = markdownOutput.slice(6, -4).trim();
+        } else if (markdownOutput.startsWith("```\n") && markdownOutput.endsWith("\n```")) {
+          markdownOutput = markdownOutput.slice(4, -4).trim();
+        }
+
+        const wordCount = markdownOutput.split(/\s+/).filter(Boolean).length;
+        const charCount = markdownOutput.length;
+
+        res.json({
+          success: true,
+          fileName: originalName,
+          fileSize: file.size,
+          mimeType: detectedMime,
+          markdown: markdownOutput,
+          stats: {
+            wordCount,
+            charCount,
+            readingTimeMinutes: Math.max(1, Math.ceil(wordCount / 200)),
+            tokenEstimate: Math.ceil(charCount / 4),
+          },
+          conversionEngine: `MarkItDown Engine (${modelUsed})`,
+        });
+      } catch (geminiError: any) {
+        // If it's a plain text/csv/json file, fallback to local converter on failure
+        if (isPlainText) {
+          console.warn("AI generation failed for plain text file, falling back to local converter:", geminiError);
+          const textContent = file.buffer.toString("utf-8");
+          const convertedMd = convertTextLocally(textContent, ext);
+          const wordCount = convertedMd.split(/\s+/).filter(Boolean).length;
+          const charCount = convertedMd.length;
+
+          return res.json({
+            success: true,
+            fileName: originalName,
+            fileSize: file.size,
+            mimeType: detectedMime,
+            markdown: convertedMd,
+            stats: {
+              wordCount,
+              charCount,
+              readingTimeMinutes: Math.max(1, Math.ceil(wordCount / 200)),
+              tokenEstimate: Math.ceil(charCount / 4),
+            },
+            conversionEngine: "Local Fallback Converter",
+          });
+        }
+        throw geminiError;
       }
-
-      const wordCount = markdownOutput.split(/\s+/).filter(Boolean).length;
-      const charCount = markdownOutput.length;
-
-      res.json({
-        success: true,
-        fileName: originalName,
-        fileSize: file.size,
-        mimeType: detectedMime,
-        markdown: markdownOutput,
-        stats: {
-          wordCount,
-          charCount,
-          readingTimeMinutes: Math.max(1, Math.ceil(wordCount / 200)),
-          tokenEstimate: Math.ceil(charCount / 4),
-        },
-        conversionEngine: "MarkItDown AI Engine (Gemini 3.7)",
-      });
     } catch (error: any) {
       console.error("Conversion error:", error);
+      const is503 = error?.message?.includes("503") || error?.message?.includes("UNAVAILABLE") || error?.message?.includes("high demand");
+      const clientMessage = is503
+        ? "Los servidores de IA están experimentando alta demanda temporal. Por favor pulsa 'Reintentar' en unos instantes."
+        : error.message || "Ocurrió un error al procesar y convertir el archivo.";
+
       res.status(500).json({
-        error: error.message || "Ocurrió un error al procesar y convertir el archivo.",
+        error: clientMessage,
       });
     }
   });
@@ -328,12 +427,13 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
           prompt = `Revisa y optimiza el siguiente documento Markdown:\n\n${markdown}`;
       }
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.7-flash",
-        contents: prompt,
-      });
+      const { text: resultTextRaw } = await generateContentWithFallback(
+        ai,
+        prompt,
+        ["gemini-3.7-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"]
+      );
 
-      let resultText = response.text || "";
+      let resultText = resultTextRaw;
       if (resultText.startsWith("```markdown\n") && resultText.endsWith("\n```")) {
         resultText = resultText.slice(12, -4).trim();
       }
@@ -341,7 +441,11 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
       res.json({ success: true, result: resultText });
     } catch (error: any) {
       console.error("AI action error:", error);
-      res.status(500).json({ error: error.message || "Error al procesar la acción de IA." });
+      const is503 = error?.message?.includes("503") || error?.message?.includes("UNAVAILABLE") || error?.message?.includes("high demand");
+      const clientMessage = is503
+        ? "El modelo de IA está experimentando alta demanda momentánea. Por favor, reintenta en unos segundos."
+        : error.message || "Error al procesar la acción de IA.";
+      res.status(500).json({ error: clientMessage });
     }
   });
 
@@ -368,3 +472,4 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
 startServer().catch((err) => {
   console.error("Failed to start server:", err);
 });
+

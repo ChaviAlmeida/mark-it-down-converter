@@ -3,7 +3,6 @@ import {
   UploadCloud,
   FileText,
   FileSpreadsheet,
-  Presentation,
   FileCheck2,
   Mic,
   Image as ImageIcon,
@@ -88,7 +87,7 @@ export const Dropzone: React.FC<DropzoneProps> = ({
           multiple
           className="hidden"
           onChange={handleInputChange}
-          accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.csv,.tsv,.txt,.md,.json,.xml,.html,.htm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a"
+          accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.xml,.html,.htm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a"
         />
 
         {/* Animated Glow Accent */}
@@ -130,10 +129,6 @@ export const Dropzone: React.FC<DropzoneProps> = ({
           <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/40 text-emerald-300 font-medium">
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Excel & CSV</span>
-          </span>
-          <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/40 text-amber-300 font-medium">
-            <Presentation className="w-3.5 h-3.5" />
-            <span>PowerPoint</span>
           </span>
           <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-purple-950/60 border border-purple-800/40 text-purple-300 font-medium">
             <Mic className="w-3.5 h-3.5" />

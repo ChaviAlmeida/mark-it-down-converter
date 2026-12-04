@@ -76,6 +76,7 @@ export const ConversionSettingsModal: React.FC<ConversionSettingsModalProps> = (
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-100">Ajustes del Conversor MarkItDown</h3>
+              <p className="mt-1 text-xs text-slate-400">Estos ajustes se aplican a PDF, imágenes y audio procesados con Gemini.</p>
               <p className="text-xs text-slate-400">Personaliza el estilo de salida y las reglas de extracción</p>
             </div>
           </div>

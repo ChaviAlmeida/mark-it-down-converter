@@ -429,7 +429,7 @@ export default function App() {
               </div>
               <h4 className="text-sm font-bold text-slate-200 mb-1">Conversión Multiformato Directa</h4>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Convierte PDFs, hojas de cálculo Excel, presentaciones PPTX, audios y documentos Word a Markdown estructurado sin perder jerarquía.
+                Convierte PDFs, hojas de cálculo Excel, audios y documentos Word a Markdown estructurado. Revisa el resultado antes de reutilizarlo.
               </p>
             </div>
 
@@ -439,7 +439,7 @@ export default function App() {
               </div>
               <h4 className="text-sm font-bold text-slate-200 mb-1">Preservación de Tablas & OCR</h4>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Extrae tablas con alineación precisa de columnas y genera descripciones contextuales para gráficos y diagramas.
+                Extrae tablas y texto. Para gráficos y diagramas, contrasta las descripciones con el original.
               </p>
             </div>
 
@@ -455,6 +455,7 @@ export default function App() {
           </div>
         )}
       </main>
+      <footer className="mx-auto max-w-6xl px-6 pb-6 text-sm text-slate-400">Autor: Javier Almeida</footer>
 
       {/* Modals & Drawers */}
       <ConversionSettingsModal

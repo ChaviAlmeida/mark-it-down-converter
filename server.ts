@@ -1,6 +1,8 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
 import express from "express";
 import path from "path";
+import { pathToFileURL } from "node:url";
+import type { Server } from "node:http";
 import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
 import { convertDelimited, convertOffice } from "./convertLocal";
@@ -141,9 +143,23 @@ function convertTextLocally(textContent: string, ext: string): string {
   return textContent;
 }
 
-async function startServer() {
+export async function startServer(desktop?: { port: number; webRoot: string }) {
   const app = express();
-  const PORT = Number(process.env.PORT || 3000);
+  const port = desktop?.port ?? Number(process.env.PORT || 3000);
+  const host = desktop ? "127.0.0.1" : process.env.HOST || (process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1");
+  if (desktop) {
+    const localEndpoint = `${host}:${port}`;
+    app.use((req, res, next) => {
+      const origin = req.get("Origin");
+      if (req.get("Host") !== localEndpoint || (origin && origin !== `http://${localEndpoint}`)) {
+        return res.status(403).json({ error: "Origen fuera de la aplicación de escritorio." });
+      }
+      if (req.method === "POST" && req.get("Sec-Fetch-Site") === "cross-site") {
+        return res.status(403).json({ error: "La solicitud debe realizarse desde MarkItDown Studio." });
+      }
+      next();
+    });
+  }
 
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ extended: true, limit: "50mb" }));
@@ -394,7 +410,7 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
   });
 
   // Vite middleware for development or static serving for production
-  if (process.env.NODE_ENV !== "production" && !process.argv.includes("--production")) {
+  if (!desktop && process.env.NODE_ENV !== "production" && !process.argv.includes("--production")) {
     const { createServer } = await import("vite");
     const vite = await createServer({
       server: { middlewareMode: true },
@@ -402,7 +418,7 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+    const distPath = desktop?.webRoot ?? path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
@@ -414,13 +430,22 @@ DO NOT wrap your entire response inside an outer triple-backtick markdown code b
     const tooLarge = err.code === "LIMIT_FILE_SIZE";
     return res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? "El límite por archivo es de 14 MB." : "No se pudo recibir el archivo." });
   });
-  const host = process.env.HOST || (process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1");
-  app.listen(PORT, host, () => {
-    console.log(`MarkItDown Studio · Javier Almeida · http://${host}:${PORT}`);
+  return new Promise<Server>((resolve, reject) => {
+    const listener = app.listen(port, host);
+    listener.once("error", reject);
+    listener.once("listening", () => {
+      listener.removeListener("error", reject);
+      console.log(`MarkItDown Studio · Javier Almeida · http://${host}:${port}`);
+      resolve(listener);
+    });
   });
 }
 
-startServer().catch((err) => {
-  console.error("Failed to start server:", err);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  loadEnv();
+  startServer().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exitCode = 1;
+  });
+}
 

@@ -1,0 +1,89 @@
+name: Paquetes de escritorio
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, platform: win, arch: x64 }
+          - { runner: macos-15, platform: mac, arch: arm64 }
+          - { runner: macos-15-intel, platform: mac, arch: x64 }
+          - { runner: ubuntu-22.04, platform: linux, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      GEMINI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npx electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish never
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Get-Item release/MarkItDown-Studio-*-win-x64.zip
+          Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP/markitdown-smoke"
+          $unpacked = Get-ChildItem "$env:RUNNER_TEMP/markitdown-smoke" -Recurse -Filter 'MarkItDown Studio.exe' | Select-Object -First 1
+          $portable = Get-Item release/MarkItDown-Studio-*-win-x64.exe
+          foreach ($file in @($unpacked, $portable)) {
+            if (-not $file) { throw 'Falta el ejecutable' }
+            $process = Start-Process -FilePath $file.FullName -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
+            if (-not $process.WaitForExit(90000)) { Stop-Process -Id $process.Id; throw 'Tiempo de prueba agotado' }
+            if ($process.ExitCode -ne 0) { throw "Falló $($file.Name) con código $($process.ExitCode)" }
+          }
+      - if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/markitdown-smoke"
+          ditto -x -k release/MarkItDown-Studio-*-mac-${{ matrix.arch }}.zip "$RUNNER_TEMP/markitdown-smoke"
+          "$RUNNER_TEMP/markitdown-smoke/MarkItDown Studio.app/Contents/MacOS/MarkItDown Studio" --smoke-test
+      - if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a release/MarkItDown-Studio-*-linux-x64.AppImage --appimage-extract-and-run --smoke-test
+          dpkg-deb -x release/MarkItDown-Studio-*.deb "$RUNNER_TEMP/markitdown-smoke"
+          executable=$(find "$RUNNER_TEMP/markitdown-smoke/opt" -type f -name markitdown-studio -print -quit)
+          test -n "$executable"
+          xvfb-run -a "$executable" --smoke-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            release/MarkItDown-Studio-*.zip
+            release/MarkItDown-Studio-*.exe
+            release/MarkItDown-Studio-*.AppImage
+            release/MarkItDown-Studio-*.deb
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: desktop
+      - name: Publicar la versión verificada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd desktop
+          sha256sum MarkItDown-Studio-* > SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "MarkItDown Studio $TAG · Javier Almeida" \
+            --notes 'Paquetes de escritorio probados en Windows, macOS y Linux. DOCX, XLSX y CSV se convierten localmente. Para PDF, imágenes y audio, configura tu propia clave desde el menú de la aplicación. Los paquetes no cuentan con firma de distribución.' \
+            MarkItDown-Studio-* SHA256SUMS.txt

@@ -2,6 +2,16 @@
 
 Convertidor de documentos a Markdown de **Javier Almeida**.
 
+## Descargar para el escritorio
+
+Los paquetes se publican en [Versiones de GitHub](https://github.com/ChaviAlmeida/mark-it-down-converter/releases/latest).
+
+- **Windows x64:** abre el `.exe` portátil o extrae el ZIP completo y abre `MarkItDown Studio.exe`.
+- **macOS:** extrae el ZIP correspondiente a Apple Silicon (`arm64`) o Intel (`x64`) y abre `MarkItDown Studio.app`. Los paquetes se distribuyen sin firma de Developer ID ni notarización.
+- **Linux x64:** descarga el AppImage o el paquete `.deb`.
+
+El menú **MarkItDown Studio → Abrir configuración de Gemini** muestra la carpeta que contiene el archivo `.env`. Para PDF, imágenes y audio, guarda tu propia clave en ese archivo y vuelve a abrir la aplicación. Word, Excel y CSV funcionan sin clave.
+
 - **Conversión local sin API key:** Word `.docx`, Excel `.xlsx`, CSV, TSV y archivos de texto. La exportación de Excel representa los valores disponibles. Las fórmulas sin resultado guardado se marcan para revisión.
 - **Conversión con Gemini:** PDF, imágenes PNG/JPEG/WebP y audio. Estos archivos se envían a Gemini y requieren una clave configurada en el servidor. Revisa especialmente cifras, tablas y texto extraído de escaneos.
 - **Formatos antiguos:** guarda Word `.doc` y Excel `.xls` como `.docx` y `.xlsx`. Exporta las presentaciones como PDF.

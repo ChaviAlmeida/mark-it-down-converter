@@ -1,7 +1,7 @@
 {
   "name": "markitdown-studio",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -9,7 +9,9 @@
     "start": "node build/server.mjs --production",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "desktop": "electron .",
+    "package": "electron-builder --publish never"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -39,6 +41,8 @@
     "@types/node": "^22.14.0",
     "@types/turndown": "^5.0.6",
     "autoprefixer": "^10.4.21",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
@@ -50,5 +54,7 @@
     "exceljs": {
       "uuid": "11.1.1"
     }
-  }
+  },
+  "main": "desktop/main.mjs",
+  "homepage": "https://github.com/ChaviAlmeida/mark-it-down-converter"
 }

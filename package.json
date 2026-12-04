@@ -1,7 +1,7 @@
 {
   "name": "markitdown-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -56,5 +56,6 @@
     }
   },
   "main": "desktop/main.mjs",
-  "homepage": "https://github.com/ChaviAlmeida/mark-it-down-converter"
+  "homepage": "https://github.com/ChaviAlmeida/mark-it-down-converter",
+  "description": "Convertidor de documentos a Markdown de Javier Almeida"
 }

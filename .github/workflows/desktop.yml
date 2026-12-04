@@ -52,7 +52,7 @@ jobs:
           "$RUNNER_TEMP/markitdown-smoke/MarkItDown Studio.app/Contents/MacOS/MarkItDown Studio" --smoke-test
       - if: runner.os == 'Linux'
         run: |
-          xvfb-run -a release/MarkItDown-Studio-*-linux-x64.AppImage --appimage-extract-and-run --smoke-test
+          xvfb-run -a release/MarkItDown-Studio-*.AppImage --appimage-extract-and-run --smoke-test
           dpkg-deb -x release/MarkItDown-Studio-*.deb "$RUNNER_TEMP/markitdown-smoke"
           executable=$(find "$RUNNER_TEMP/markitdown-smoke/opt" -type f -name markitdown-studio -print -quit)
           test -n "$executable"

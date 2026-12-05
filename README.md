@@ -10,10 +10,10 @@ Los paquetes se publican en [Versiones de GitHub](https://github.com/ChaviAlmeid
 - **macOS:** extrae el ZIP correspondiente a Apple Silicon (`arm64`) o Intel (`x64`) y abre `MarkItDown Studio.app`. Los paquetes se distribuyen sin firma de Developer ID ni notarización.
 - **Linux x64:** descarga el AppImage o el paquete `.deb`.
 
-El menú **MarkItDown Studio → Abrir configuración de Gemini** muestra la carpeta que contiene el archivo `.env`. Para PDF, imágenes y audio, guarda tu propia clave en ese archivo y vuelve a abrir la aplicación. Word, Excel y CSV funcionan sin clave.
+El menú **MarkItDown Studio → Abrir configuración de Gemini** muestra la carpeta que contiene el archivo `.env`. Para imágenes y audio, guarda tu propia clave en ese archivo y vuelve a abrir la aplicación. Los PDF con texto seleccionable, Word, Excel y CSV funcionan sin clave.
 
-- **Conversión local sin API key:** Word `.docx`, Excel `.xlsx`, CSV, TSV y archivos de texto. La exportación de Excel representa los valores disponibles. Las fórmulas sin resultado guardado se marcan para revisión.
-- **Conversión con Gemini:** PDF, imágenes PNG/JPEG/WebP y audio. Estos archivos se envían a Gemini y requieren una clave configurada en el servidor. Revisa especialmente cifras, tablas y texto extraído de escaneos.
+- **Conversión local sin API key:** PDF con texto seleccionable, Word `.docx`, Excel `.xlsx`, CSV, TSV y archivos de texto. La extracción de PDF no reconoce imágenes ni garantiza conservar tablas, columnas o formato; revisa el original. Las páginas sin texto se señalan y un PDF solo escaneado necesita OCR externo. En Excel, las fórmulas sin resultado guardado se marcan para revisión.
+- **Conversión con Gemini:** imágenes PNG/JPEG/WebP y audio. Estos archivos se envían a Gemini y requieren una clave configurada en el servidor.
 - **Formatos antiguos:** guarda Word `.doc` y Excel `.xls` como `.docx` y `.xlsx`. Exporta las presentaciones como PDF.
 
 ## Ejecutar localmente

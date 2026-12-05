@@ -1,7 +1,7 @@
 {
   "name": "markitdown-studio",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
     "desktop": "electron .",
     "package": "electron-builder --publish never"
   },
@@ -29,6 +30,7 @@
     "mammoth": "^1.13.0",
     "motion": "^12.23.24",
     "multer": "^2.2.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-markdown": "^10.1.0",

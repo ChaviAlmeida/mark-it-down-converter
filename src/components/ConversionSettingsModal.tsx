@@ -76,7 +76,7 @@ export const ConversionSettingsModal: React.FC<ConversionSettingsModalProps> = (
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-100">Ajustes del Conversor MarkItDown</h3>
-              <p className="mt-1 text-xs text-slate-400">Estos ajustes se aplican a PDF, imágenes y audio procesados con Gemini.</p>
+              <p className="mt-1 text-xs text-slate-400">Estos ajustes se aplican a imágenes y audio procesados con Gemini. Los PDF con texto se extraen localmente.</p>
               <p className="text-xs text-slate-400">Personaliza el estilo de salida y las reglas de extracción</p>
             </div>
           </div>
@@ -138,7 +138,7 @@ export const ConversionSettingsModal: React.FC<ConversionSettingsModalProps> = (
               <div>
                 <span className="font-medium text-slate-200 text-xs sm:text-sm block">Extraer Tablas y Hojas de Cálculo</span>
                 <span className="text-xs text-slate-400">
-                  Formatea filas y columnas de Excel, CSV o PDF como tablas Markdown con alineación automática.
+                  Solicita tablas estructuradas cuando el formato y el motor de conversión lo permitan. En PDF revisa siempre filas y columnas contra el original.
                 </span>
               </div>
               <input

@@ -30,6 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       - run: npx electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish never
       - if: runner.os == 'Windows'
@@ -87,5 +88,5 @@ jobs:
           sha256sum MarkItDown-Studio-* > SHA256SUMS.txt
           gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY" \
             --title "MarkItDown Studio $TAG · Javier Almeida" \
-            --notes 'Paquetes de escritorio probados en Windows, macOS y Linux. DOCX, XLSX y CSV se convierten localmente. Para PDF, imágenes y audio, configura tu propia clave desde el menú de la aplicación. Los paquetes no cuentan con firma de distribución.' \
+            --notes 'Paquetes de escritorio probados en Windows, macOS y Linux. Los PDF con texto seleccionable, DOCX, XLSX y CSV se convierten localmente. Los PDF escaneados necesitan OCR externo; imágenes y audio requieren una clave propia. Revisa tablas y formato del PDF original. Los paquetes no cuentan con firma de distribución.' \
             MarkItDown-Studio-* SHA256SUMS.txt

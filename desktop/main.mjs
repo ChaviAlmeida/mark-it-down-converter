@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadEnv } from 'dotenv';
@@ -16,7 +16,7 @@ async function openConfiguration() {
   await mkdir(directory, { recursive: true });
   const file = path.join(directory, '.env');
   try {
-    await writeFile(file, '# Opcional: clave propia de Gemini para PDF, imágenes y audio\nGEMINI_API_KEY=\n', { flag: 'wx' });
+    await writeFile(file, '# Opcional: clave propia de Gemini para imágenes y audio\nGEMINI_API_KEY=\n', { flag: 'wx' });
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
   }
@@ -68,6 +68,12 @@ async function startDesktop() {
   const response = await fetch(`${origin}/api/convert`, { method: 'POST', body: csv, signal: AbortSignal.timeout(8000) });
   if (!authorVisible || !response.ok || !(await response.json()).markdown?.includes('| E01 | 0 |')) {
     throw new Error('La interfaz o la conversión local no pasó la prueba.');
+  }
+  const pdf = new FormData();
+  pdf.set('file', new Blob([await readFile(path.join(root, 'desktop', 'smoke.pdf'))], { type: 'application/pdf' }), 'prueba.pdf');
+  const pdfResponse = await fetch(`${origin}/api/convert`, { method: 'POST', body: pdf, signal: AbortSignal.timeout(15000) });
+  if (!pdfResponse.ok || !(await pdfResponse.json()).markdown?.includes('Prueba local de conversion PDF')) {
+    throw new Error('La conversión local de PDF no pasó la prueba.');
   }
   app.exit(0);
 }

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import type { Server } from "node:http";
 import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
-import { convertDelimited, convertOffice } from "./convertLocal";
+import { convertDelimited, convertOffice, convertPdf } from "./convertLocal";
 
 const uploadLimit = 14 * 1024 * 1024;
 
@@ -228,19 +228,21 @@ export async function startServer(desktop?: { port: number; webRoot: string }) {
       const isAudio = [".mp3", ".wav", ".m4a", ".ogg", ".webm"].includes(ext);
 
       const isOffice = [".docx", ".xlsx"].includes(ext);
-      const isMedia = [".pdf", ".png", ".jpg", ".jpeg", ".webp"].includes(ext) || isAudio;
-      if (!isOffice && !isPlainText && !isMedia) {
+      const isPdf = ext === ".pdf";
+      const isMedia = [".png", ".jpg", ".jpeg", ".webp"].includes(ext) || isAudio;
+      if (!isOffice && !isPlainText && !isPdf && !isMedia) {
         return res.status(415).json({ error: "Formato no admitido. Guarda Word o Excel antiguos como DOCX o XLSX y las presentaciones como PDF." });
       }
       if (!file.size) return res.status(400).json({ error: "El archivo está vacío." });
 
-      // Office y texto se extraen localmente sin enviar el archivo a Gemini.
-      if (isOffice || isPlainText) {
-        const markdown = isOffice
-          ? await convertOffice(file.buffer, ext)
-          : convertTextLocally(file.buffer.toString("utf-8"), ext);
+      // PDF con texto seleccionable, Office y texto se extraen localmente.
+      if (isOffice || isPlainText || isPdf) {
+        const markdown = isPdf ? await convertPdf(file.buffer) : isOffice
+          ? await convertOffice(file.buffer, ext) : convertTextLocally(file.buffer.toString("utf-8"), ext);
         if (!markdown.trim()) {
-          return res.status(422).json({ error: "No se encontró texto utilizable. Si el documento solo contiene imágenes, conviértelo a PDF para extraerlo con Gemini." });
+          return res.status(422).json({ error: isPdf
+            ? "El PDF no contiene texto seleccionable. Si es un escaneo necesita OCR; conserva y revisa el original."
+            : "No se encontró texto utilizable en el archivo." });
         }
         const wordCount = markdown.split(/\s+/).filter(Boolean).length;
         return res.json({
@@ -255,7 +257,7 @@ export async function startServer(desktop?: { port: number; webRoot: string }) {
       // Convert using MarkItDown AI Engine (with automatic fallbacks on 503)
       if (!ai) {
         return res.status(503).json({
-          error: "Clave de API de Gemini no detectada. Para convertir PDF, imágenes o audio, configura GEMINI_API_KEY en el servidor.",
+          error: "Clave de API de Gemini no detectada. Para convertir imágenes o audio, configura GEMINI_API_KEY en el servidor.",
         });
       }
 

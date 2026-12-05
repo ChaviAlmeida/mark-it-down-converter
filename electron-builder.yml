@@ -4,6 +4,7 @@ directories:
   output: release
 files:
   - desktop/main.mjs
+  - desktop/smoke.pdf
   - build/server.mjs
   - dist/**/*
 artifactName: MarkItDown-Studio-${version}-${os}-${arch}.${ext}

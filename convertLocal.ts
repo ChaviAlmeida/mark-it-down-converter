@@ -2,6 +2,46 @@ import { parse } from 'csv-parse/sync';
 import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import TurndownService from 'turndown';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+/** Extract selectable text locally. Scanned pages are explicitly marked; this is not OCR. */
+export async function convertPdf(buffer: Buffer): Promise<string> {
+  const task = getDocument({ data: new Uint8Array(buffer), useSystemFonts: true });
+  const document = await task.promise;
+  try {
+    const pages: string[] = [];
+    let hasText = false;
+    for (let number = 1; number <= document.numPages; number++) {
+      const page = await document.getPage(number);
+      const { items } = await page.getTextContent();
+      const lines: string[] = [];
+      let line = '';
+      let previousY: number | undefined;
+      for (const item of items) {
+        if (!('str' in item)) continue;
+        const y = item.transform[5];
+        if (previousY !== undefined && Math.abs(y - previousY) > 3 && line.trim()) {
+          lines.push(line.trim());
+          line = '';
+        }
+        if (item.str) line += item.str;
+        if (item.hasEOL && line.trim()) {
+          lines.push(line.trim());
+          line = '';
+        }
+        previousY = y;
+      }
+      if (line.trim()) lines.push(line.trim());
+      if (lines.length) hasText = true;
+      pages.push(`## Página ${number}\n\n${lines.length ? lines.join('\n') : '[Página sin texto seleccionable; revisar el PDF original.]'}`);
+      page.cleanup();
+    }
+    if (!hasText) return '';
+    return pages.join('\n\n');
+  } finally {
+    await document.destroy();
+  }
+}
 
 function tableMarkdown(rows: string[][], width: number): string {
   if (!rows.length || !width) return '';
